@@ -664,3 +664,15 @@ h3 {
 .app.light-theme .instructions-list {
   color: #686878;
 }
+.guess-field { position: relative; flex: 1; min-width: 0; }
+.guess-field .guess-input { width: 100%; box-sizing: border-box; }
+.suggestions {
+  position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; right: 0;
+  margin: 0; padding: 4px; list-style: none; text-align: left;
+  max-height: 260px; overflow-y: auto;
+  background: #1c1c28; color: #fff; border: 1px solid #44445a; border-radius: 8px;
+}
+.suggestions li { padding: 10px 12px; cursor: pointer; border-radius: 6px; }
+.suggestions li.active, .suggestions li:hover { background: #34344a; }
+.light-theme .suggestions { background: #fff; color: #171720; border-color: #c9c9d6; }
+.light-theme .suggestions li.active, .light-theme .suggestions li:hover { background: #ececf4; }

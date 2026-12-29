@@ -56,6 +56,26 @@ app.get("/api/health", (req, res) => {
   });
 });
 
+app.get("/api/games/titles", async (req, res) => {
+  try {
+    const jogos = await prisma.game.findMany({
+      where: { isActive: true },
+      orderBy: { title: "asc" },
+      select: { title: true, aliases: true }
+    });
+
+    res.json(
+      jogos.map((jogo) => ({
+        titulo: jogo.title,
+        aliases: jogo.aliases ? jogo.aliases.split(",").map((a) => a.trim()) : []
+      }))
+    );
+  } catch (error) {
+    console.error("Erro ao listar títulos:", error);
+    res.status(500).json({ error: "Erro interno ao listar os jogos." });
+  }
+});
+
 app.get("/api/games/daily", async (req, res) => {
   try {
     const jogos = await prisma.game.findMany({

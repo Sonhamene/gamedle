@@ -4,7 +4,17 @@ import "./App.css";
 const API_URL =
   import.meta.env.VITE_API_URL || "http://localhost:3000";
 
+const normalizar = (texto) =>
+  texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
 function App() {
+  const [titulos, setTitulos] = useState([]);
+  const [destaque, setDestaque] = useState(-1);
+  const [listaAberta, setListaAberta] = useState(false);
   const [jogo, setJogo] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
@@ -36,6 +46,13 @@ function App() {
 });
 
 
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/games/titles`)
+      .then((response) => (response.ok ? response.json() : []))
+      .then(setTitulos)
+      .catch(() => setTitulos([]));
+  }, []);
 
   async function carregarJogo(url) {
     setCarregando(true);
@@ -114,7 +131,7 @@ function App() {
     setTentativas(resultado.tentativas);
     setErros(resultado.erros);
     setAcertou(resultado.acertou);
-    setFinalizado(true);
+    setFinalizado(resultado.finalizado ?? true);
     setMensagem(resultado.mensagem);
   }, [dataDesafio]);
 
@@ -168,7 +185,7 @@ function App() {
       return;
     }
 
-    if (tentativas.includes(respostaLimpa)) {
+    if (tentativas.map(normalizar).includes(normalizar(respostaLimpa))) {
       setMensagem("Você já tentou essa resposta.");
       return;
     }
@@ -181,10 +198,10 @@ function App() {
     const respostasAceitas = [
       jogo.titulo,
       ...(jogo.aliases || [])
-    ].map((item) => item.toLowerCase());
+    ].map(normalizar);
 
     const respostaEstaCorreta = respostasAceitas.includes(
-      respostaLimpa.toLowerCase()
+      normalizar(respostaLimpa)
     );
 
     if (respostaEstaCorreta) {
@@ -199,6 +216,7 @@ function App() {
         tentativas: novasTentativas,
         erros,
         acertou: true,
+        finalizado: true,
         mensagem: mensagemFinal
       });
     } else {
@@ -217,11 +235,57 @@ function App() {
           tentativas: novasTentativas,
           erros: errosFinais,
           acertou: false,
+          finalizado: true,
           mensagem: mensagemFinal
         });
       } else {
-        setMensagem("Ainda não. Tente novamente.");
+        const aviso = "Ainda não. Tente novamente.";
+        setMensagem(aviso);
+        salvarResultadoDiario({
+          tentativas: novasTentativas,
+          erros: erros + 1,
+          acertou: false,
+          finalizado: false,
+          mensagem: aviso
+        });
       }
+    }
+  }
+
+  const busca = normalizar(resposta);
+  const sugestoes =
+    busca.length < 2
+      ? []
+      : titulos
+          .filter((item) =>
+            [item.titulo, ...item.aliases].some((nome) =>
+              normalizar(nome).includes(busca)
+            )
+          )
+          .slice(0, 8);
+
+  function escolher(titulo) {
+    setResposta(titulo);
+    setListaAberta(false);
+    setDestaque(-1);
+  }
+
+  function navegarSugestoes(event) {
+    if (!listaAberta || sugestoes.length === 0) return;
+
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const passo = event.key === "ArrowDown" ? 1 : -1;
+      setDestaque((atual) =>
+        atual < 0 && passo < 0
+          ? sugestoes.length - 1
+          : (atual + passo + sugestoes.length) % sugestoes.length
+      );
+    } else if (event.key === "Enter" && sugestoes[destaque]) {
+      event.preventDefault();
+      escolher(sugestoes[destaque].titulo);
+    } else if (event.key === "Escape") {
+      setListaAberta(false);
     }
   }
 
@@ -481,14 +545,39 @@ function App() {
           <h2>Digite um videogame</h2>
 
           <form className="guess-form" onSubmit={enviarResposta}>
-            <input
-              className="guess-input"
-              type="text"
-              placeholder="Ex.: Minecraft"
-              value={resposta}
-              onChange={(event) => setResposta(event.target.value)}
-              disabled={finalizado}
-            />
+            <div className="guess-field">
+              <input
+                className="guess-input"
+                type="text"
+                placeholder="Ex.: Minecraft"
+                value={resposta}
+                autoComplete="off"
+                onChange={(event) => {
+                  setResposta(event.target.value);
+                  setListaAberta(true);
+                  setDestaque(-1);
+                }}
+                onKeyDown={navegarSugestoes}
+                onBlur={() => setListaAberta(false)}
+                disabled={finalizado}
+              />
+              {listaAberta && sugestoes.length > 0 && (
+                <ul className="suggestions">
+                  {sugestoes.map((item, index) => (
+                    <li
+                      key={item.titulo}
+                      className={index === destaque ? "active" : ""}
+                      onMouseDown={(event) => {
+                        event.preventDefault();
+                        escolher(item.titulo);
+                      }}
+                    >
+                      {item.titulo}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
 
             <button
               className="primary-button"
