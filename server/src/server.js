@@ -113,6 +113,10 @@ app.get("/api/games/daily", async (req, res) => {
     const indiceDoJogo =
       ((quantidadeDeDias % jogos.length) + jogos.length) % jogos.length;
 
+    // ordem embaralhada e estável, para o diário não seguir a ordem de popularidade
+    const embaralhar = (n) => Math.imul(n, 2654435761) >>> 0;
+    jogos.sort((a, b) => embaralhar(a.id) - embaralhar(b.id));
+
     const jogoDoDia = jogos[indiceDoJogo];
 
     res.json({

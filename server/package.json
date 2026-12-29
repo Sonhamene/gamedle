@@ -8,6 +8,7 @@
   "start": "node src/server.js",
   "db:generate": "npx prisma generate",
   "db:migrate": "npx prisma migrate dev",
+  "db:igdb": "node scripts/sync-igdb.js",
   "db:seed": "node prisma/seed.js",
   "db:studio": "npx prisma studio"
 },

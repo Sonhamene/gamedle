@@ -12,6 +12,8 @@ model Game {
   title           String
   normalizedTitle  String   @unique
   coverUrl String?
+  externalId      Int?     @unique
+  ratingCount     Int      @default(0)
   aliases         String   @default("")
   releaseYear     Int?
   developer       String?
