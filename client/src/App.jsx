@@ -40,6 +40,12 @@ function App() {
   const [avisoTema, setAvisoTema] = useState(false);
   const [fim, setFim] = useState(0);
   const [tempo, setTempo] = useState(120);
+  const [agora, setAgora] = useState(Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setAgora(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
   const [titulos, setTitulos] = useState([]);
   const [destaque, setDestaque] = useState(-1);
   const [listaAberta, setListaAberta] = useState(false);
@@ -275,14 +281,16 @@ function App() {
     );
   }
 
-  function enviarResposta(event) {
+  function enviarResposta(event, pulo = false) {
     event.preventDefault();
 
     if (finalizado || parado) {
       return;
     }
 
-    const respostaLimpa = resposta.trim();
+    const respostaLimpa = pulo
+      ? `⏭️ Pulou (${tentativas.length + 1})`
+      : resposta.trim();
 
     if (!respostaLimpa) {
       setMensagem("Digite uma resposta antes de tentar.");
@@ -405,10 +413,16 @@ function App() {
   async function compartilharResultado() {
     const pontuacao = Math.max(0, 100 - erros * 20);
 
+    const quadrados = Array.from({ length: 6 }, (_, i) => {
+      const tentativa = tentativas[i];
+      if (!tentativa) return "⬜";
+      if (acertou && i === tentativas.length - 1) return "🟩";
+      return tentativa.startsWith("⏭️") ? "⬛" : "🟥";
+    }).join("");
+
     const resultado = [
-      "🎮 Gamedle",
-      MODOS[modo].nome,
-      `${acertou ? "✅" : "❌"} ${tentativas.length}/6`,
+      `🎮 Gamedle · ${MODOS[modo].nome}${modo === "diario" ? ` · ${dataDesafio.split("-").reverse().join("/")}` : ""}`,
+      quadrados,
       `🏆 Pontuação: ${pontuacao}`
     ].join("\n");
 
@@ -532,18 +546,6 @@ function App() {
           </p>
         </section>
 
-        <section className="game-cover">
-          <img
-            className={acertou ? "game-cover-image revealed" : "game-cover-image"}
-            src={jogo.coverUrl}
-            alt="Capa borrada do jogo do desafio"
-            style={{
-              visibility: modo === "relogio" && !fim ? "hidden" : "visible",
-              filter: `blur(${Math.max(0, 18 - erros * 3)}px)`
-            }}
-          />
-        </section>
-
         <section className="mode-switcher">
           {Object.entries(MODOS).filter(([, info]) => info.botao).map(([chave, info]) => (
             <button
@@ -555,6 +557,18 @@ function App() {
               {info.botao}
             </button>
           ))}
+        </section>
+
+        <section className="game-cover">
+          <img
+            className={acertou ? "game-cover-image revealed" : "game-cover-image"}
+            src={jogo.coverUrl}
+            alt="Capa borrada do jogo do desafio"
+            style={{
+              visibility: modo === "relogio" && !fim ? "hidden" : "visible",
+              filter: `blur(${Math.max(0, 18 - erros * 3)}px)`
+            }}
+          />
         </section>
 
         {modo === "desafio" && (
@@ -663,18 +677,14 @@ function App() {
 
         {modo === "diario" && finalizado && (
           <p className="daily-locked-message">
-            Você já jogou o desafio de hoje. Volte amanhã para um novo jogo!
+            Próximo desafio em{" "}
+            <strong>
+              {new Date(86400000 - ((agora - 3 * 3600000) % 86400000)).toISOString().slice(11, 19)}
+            </strong>
           </p>
         )}
 
         <section className="status-grid">
-          <div className="status-card">
-            <span>Modo atual</span>
-            <strong>
-              {MODOS[modo].nome}
-            </strong>
-          </div>
-
           <div className="status-card">
             <span>Tentativas</span>
             <strong>{tentativas.length}/6</strong>
@@ -734,6 +744,14 @@ function App() {
               Adivinhar
             </button>
           </form>
+            <button
+              type="button"
+              className="secondary-button full-width skip-button"
+              onClick={() => enviarResposta({ preventDefault() {} }, true)}
+              disabled={finalizado || parado}
+            >
+              ⏭️ Pular (gasta uma tentativa)
+            </button>
 
           {mensagem && <p className="feedback">{mensagem}</p>}
         </section>
