@@ -1,3 +1,4 @@
+import Capa from "./Capa.jsx";
 import { useEffect, useState } from "react";
 import "./App.css";
 
@@ -202,13 +203,10 @@ function App() {
   const parado = modo === "relogio" && (!fim || esgotado);
 
   useEffect(() => {
-    if (!fim) return;
-    const id = setInterval(
-      () => setTempo(Math.max(0, Math.ceil((fim - Date.now()) / 1000))),
-      250
-    );
-    return () => clearInterval(id);
-  }, [fim]);
+    if (!fim || carregando || tempo === 0) return;
+    const id = setTimeout(() => setTempo(tempo - 1), 1000);
+    return () => clearTimeout(id);
+  }, [fim, tempo, carregando]);
 
   useEffect(() => {
     if (modo !== "relogio" || !finalizado || !fim || tempo === 0) return;
@@ -219,7 +217,7 @@ function App() {
   function comecarRelogio() {
     const recomecar = fim > 0;
     setTempo(120);
-    setFim(Date.now() + 120000);
+    setFim(Date.now());
     setCorrida(NOVA_CORRIDA);
     if (recomecar) proximoJogo(true);
   }
@@ -284,7 +282,7 @@ function App() {
   function enviarResposta(event, pulo = false) {
     event.preventDefault();
 
-    if (finalizado || parado) {
+    if (finalizado || parado || carregando) {
       return;
     }
 
@@ -443,7 +441,7 @@ function App() {
     }
   }
 
-  if (carregando) {
+  if (carregando && !jogo) {
     return (
       <div className="loading-screen">
         <h1>🎮 Gamedle</h1>
@@ -454,7 +452,7 @@ function App() {
 
   if (erro || !jogo) {
     return (
-      <div className="loading-screen">
+      <div className="loading-screen erro">
         <h1>😕 Ops!</h1>
         <p>{erro || "Jogo não encontrado."}</p>
       </div>
@@ -516,10 +514,10 @@ function App() {
             <h2 id="help-title">Descubra o videogame</h2>
 
             <ol className="instructions-list">
-              <li>A imagem começa borrada.</li>
+              <li>A imagem começa pixelada.</li>
               <li>Digite o nome de um videogame.</li>
               <li>Você tem seis tentativas.</li>
-              <li>A cada erro, a imagem fica mais nítida.</li>
+              <li>A cada erro, os pixels diminuem e um pedaço da capa é revelado.</li>
               <li>Cada erro reduz sua pontuação.</li>
               <li>Acerte com menos erros para conseguir mais pontos.</li>
             </ol>
@@ -535,14 +533,14 @@ function App() {
         </div>
       )}
 
-      <main className="game-container">
+      <main className={carregando ? "game-container carregando" : "game-container"}>
         <section className="game-heading">
           <p className="eyebrow">Desafio de videogames</p>
 
           <h1>Qual jogo é esse?</h1>
 
           <p className="game-description">
-            A imagem começa borrada. A cada erro, ela fica mais nítida, mas sua pontuação diminui.
+            A imagem começa pixelada. A cada erro, mais partes dela aparecem, mas sua pontuação diminui.
           </p>
         </section>
 
@@ -560,14 +558,12 @@ function App() {
         </section>
 
         <section className="game-cover">
-          <img
-            className={acertou ? "game-cover-image revealed" : "game-cover-image"}
+          <Capa
             src={jogo.coverUrl}
-            alt="Capa borrada do jogo do desafio"
-            style={{
-              visibility: modo === "relogio" && !fim ? "hidden" : "visible",
-              filter: `blur(${Math.max(0, 18 - erros * 3)}px)`
-            }}
+            semente={jogo.id}
+            erros={erros}
+            revelada={finalizado}
+            oculta={modo === "relogio" && !fim}
           />
         </section>
 
@@ -716,7 +712,7 @@ function App() {
                 }}
                 onKeyDown={navegarSugestoes}
                 onBlur={() => setListaAberta(false)}
-                disabled={finalizado || parado}
+                disabled={finalizado || parado || carregando}
               />
               {listaAberta && sugestoes.length > 0 && (
                 <ul className="suggestions">
@@ -739,7 +735,7 @@ function App() {
             <button
               className="primary-button"
               type="submit"
-              disabled={finalizado || parado}
+              disabled={finalizado || parado || carregando}
             >
               Adivinhar
             </button>
@@ -748,7 +744,7 @@ function App() {
               type="button"
               className="secondary-button full-width skip-button"
               onClick={() => enviarResposta({ preventDefault() {} }, true)}
-              disabled={finalizado || parado}
+              disabled={finalizado || parado || carregando}
             >
               ⏭️ Pular (gasta uma tentativa)
             </button>
