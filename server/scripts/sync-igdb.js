@@ -8,9 +8,9 @@ if (!id || !secret) {
   process.exit(1);
 }
 
-const TOTAL = 800;        // quantos jogos importar, dos mais avaliados
-const FAMOSOS = 150;      // posições 1 a 150
-const CONHECIDOS = 450;   // posições 151 a 450; o resto é obscuro
+const TOTAL = 3000;        // quantos jogos importar, dos mais avaliados
+const FAMOSOS = 450;      // posições 1 a 150
+const CONHECIDOS = 700;   // posições 151 a 450; o resto é obscuro
 
 const prisma = new PrismaClient();
 const normalizar = (t) =>
