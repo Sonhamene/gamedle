@@ -680,3 +680,4 @@ h3 {
 .mode-switcher { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .mode-switcher .mode-button { flex: 1 1 30%; }
 .run-score { text-align: center; }
+.theme-select { width: 100%; padding: 10px; border-radius: 8px; font: inherit; }

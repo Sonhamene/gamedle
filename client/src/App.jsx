@@ -16,8 +16,18 @@ const MODOS = {
   facil: { botao: "🙂 Fácil", nome: "Fácil" },
   subita: { botao: "⚡ Morte súbita", nome: "Endless: morte súbita", vidas: 1 },
   vidas: { botao: "❤️ 5 vidas", nome: "Endless: 5 vidas", vidas: 5 },
-  dificil: { botao: "💀 Difícil", nome: "Difícil" }
+  dificil: { botao: "💀 Difícil", nome: "Difícil" },
+  relogio: { botao: "⏱️ Relógio", nome: "Contra o relógio" },
+  tema: { botao: "🗂️ Temas", nome: "Por tema" },
+  desafio: { nome: "Desafio de amigo" }
 };
+const TEMAS = {
+  franquia: ["Mario", "Zelda", "Pokémon", "Resident Evil", "Grand Theft Auto", "Call of Duty", "Assassin's Creed", "God of War", "Final Fantasy", "Sonic"],
+  console: ["PC (Microsoft Windows)", "PlayStation", "PlayStation 2", "PlayStation 4", "Xbox 360", "Nintendo 64", "Super Nintendo Entertainment System", "Nintendo Switch"],
+  decada: ["1980", "1990", "2000", "2010", "2020"]
+};
+const PARAMETROS = new URLSearchParams(window.location.search);
+const DESAFIO = Number(PARAMETROS.get("jogo")) || 0;
 const NOVA_CORRIDA = { acertos: 0, perdidos: 0, usados: [] };
 
 function lerRecorde(modo) {
@@ -26,13 +36,17 @@ function lerRecorde(modo) {
 
 function App() {
   const [corrida, setCorrida] = useState(NOVA_CORRIDA);
+  const [tema, setTema] = useState("franquia:Mario");
+  const [avisoTema, setAvisoTema] = useState(false);
+  const [fim, setFim] = useState(0);
+  const [tempo, setTempo] = useState(120);
   const [titulos, setTitulos] = useState([]);
   const [destaque, setDestaque] = useState(-1);
   const [listaAberta, setListaAberta] = useState(false);
   const [jogo, setJogo] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
-  const [modo, setModo] = useState("diario");
+  const [modo, setModo] = useState(DESAFIO ? "desafio" : "diario");
   const [resposta, setResposta] = useState("");
   const [tentativas, setTentativas] = useState([]);
   const [mensagem, setMensagem] = useState("");
@@ -89,6 +103,7 @@ function App() {
       const data = await response.json();
 
       setJogo(data.jogo);
+      setAvisoTema(Boolean(data.semTema));
       setDataDesafio(data.data);
     } catch (error) {
       setErro("Não foi possível carregar o novo jogo.");
@@ -108,7 +123,9 @@ function App() {
     async function carregarJogoDiario() {
       try {
         const response = await fetch(
-          `${API_URL}/api/games/daily`
+          DESAFIO
+            ? `${API_URL}/api/games/jogo/${DESAFIO}`
+            : `${API_URL}/api/games/daily`
         );
 
         if (!response.ok) {
@@ -149,7 +166,11 @@ function App() {
     setMensagem(resultado.mensagem);
   }, [dataDesafio]);
 
-  function urlDoModo(qual, usados = []) {
+  function urlDoModo(qual, usados = [], escolhido = tema) {
+    if (qual === "tema") {
+      const [tipo, valor] = escolhido.split(":");
+      return `${API_URL}/api/games/free?${tipo}=${encodeURIComponent(valor)}&excluir=${usados.join(",")}`;
+    }
     const nivel = qual === "facil" || qual === "dificil" ? qual : "todos";
     return `${API_URL}/api/games/free?nivel=${nivel}&excluir=${usados.join(",")}`;
   }
@@ -158,6 +179,8 @@ function App() {
     if (novo === modo) return;
     setModo(novo);
     setCorrida(NOVA_CORRIDA);
+    setFim(0);
+    setTempo(120);
     carregarJogo(
       novo === "diario" ? `${API_URL}/api/games/daily` : urlDoModo(novo)
     );
@@ -169,8 +192,44 @@ function App() {
     carregarJogo(urlDoModo(modo, usados));
   }
 
+  const esgotado = modo === "relogio" && fim > 0 && tempo === 0;
+  const parado = modo === "relogio" && (!fim || esgotado);
+
+  useEffect(() => {
+    if (!fim) return;
+    const id = setInterval(
+      () => setTempo(Math.max(0, Math.ceil((fim - Date.now()) / 1000))),
+      250
+    );
+    return () => clearInterval(id);
+  }, [fim]);
+
+  useEffect(() => {
+    if (modo !== "relogio" || !finalizado || !fim || tempo === 0) return;
+    const id = setTimeout(() => proximoJogo(false), 1500);
+    return () => clearTimeout(id);
+  }, [finalizado, esgotado]);
+
+  function comecarRelogio() {
+    const recomecar = fim > 0;
+    setTempo(120);
+    setFim(Date.now() + 120000);
+    setCorrida(NOVA_CORRIDA);
+    if (recomecar) proximoJogo(true);
+  }
+
+  async function desafiarAmigo() {
+    const link = `${window.location.origin}${window.location.pathname}?jogo=${jogo.id}&t=${acertou ? tentativas.length : 0}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setMensagem("Link do desafio copiado!");
+    } catch (error) {
+      setMensagem(`Copie o link: ${link}`);
+    }
+  }
+
   function registrarResultado(vitoria) {
-    if (MODOS[modo].vidas) {
+    if (MODOS[modo].vidas || modo === "relogio") {
       const acertos = corrida.acertos + (vitoria ? 1 : 0);
       setCorrida({
         ...corrida,
@@ -219,7 +278,7 @@ function App() {
   function enviarResposta(event) {
     event.preventDefault();
 
-    if (finalizado) {
+    if (finalizado || parado) {
       return;
     }
 
@@ -479,13 +538,14 @@ function App() {
             src={jogo.coverUrl}
             alt="Capa borrada do jogo do desafio"
             style={{
+              visibility: modo === "relogio" && !fim ? "hidden" : "visible",
               filter: `blur(${Math.max(0, 18 - erros * 3)}px)`
             }}
           />
         </section>
 
         <section className="mode-switcher">
-          {Object.entries(MODOS).map(([chave, info]) => (
+          {Object.entries(MODOS).filter(([, info]) => info.botao).map(([chave, info]) => (
             <button
               key={chave}
               type="button"
@@ -496,6 +556,53 @@ function App() {
             </button>
           ))}
         </section>
+
+        {modo === "desafio" && (
+          <p className="run-score">
+            {Number(PARAMETROS.get("t"))
+              ? `Seu amigo acertou em ${Number(PARAMETROS.get("t"))} tentativas. E você?`
+              : "Seu amigo não acertou esse. E você?"}
+          </p>
+        )}
+
+        {modo === "tema" && (
+          <div className="run-score">
+            <select
+              className="theme-select"
+              value={tema}
+              onChange={(event) => {
+                setTema(event.target.value);
+                setCorrida(NOVA_CORRIDA);
+                carregarJogo(urlDoModo("tema", [], event.target.value));
+              }}
+            >
+              {Object.entries(TEMAS).map(([tipo, valores]) => (
+                <optgroup key={tipo} label={{ franquia: "Franquia", console: "Console", decada: "Década" }[tipo]}>
+                  {valores.map((valor) => (
+                    <option key={valor} value={`${tipo}:${valor}`}>
+                      {tipo === "decada" ? `Anos ${valor}` : valor}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            {avisoTema && <p>Ainda não há jogos desse tema. Este é um jogo aleatório.</p>}
+          </div>
+        )}
+
+        {modo === "relogio" && (
+          <div className="run-score">
+            <p>
+              Tempo: <strong>{tempo}s</strong> · Acertos: <strong>{corrida.acertos}</strong>
+              {" "}· Recorde: <strong>{lerRecorde(modo)}</strong>
+            </p>
+            {parado && (
+              <button type="button" className="secondary-button full-width" onClick={comecarRelogio}>
+                {esgotado ? `Tempo esgotado: ${corrida.acertos} acertos. Jogar de novo` : "Começar (2 minutos)"}
+              </button>
+            )}
+          </div>
+        )}
 
         {MODOS[modo].vidas && (
           <p className="run-score">
@@ -548,6 +655,9 @@ function App() {
             >
               Compartilhar resultado
             </button>
+            <button type="button" className="secondary-button full-width" onClick={desafiarAmigo}>
+              Desafiar um amigo
+            </button>
           </section>
         )}
 
@@ -596,7 +706,7 @@ function App() {
                 }}
                 onKeyDown={navegarSugestoes}
                 onBlur={() => setListaAberta(false)}
-                disabled={finalizado}
+                disabled={finalizado || parado}
               />
               {listaAberta && sugestoes.length > 0 && (
                 <ul className="suggestions">
@@ -619,7 +729,7 @@ function App() {
             <button
               className="primary-button"
               type="submit"
-              disabled={finalizado}
+              disabled={finalizado || parado}
             >
               Adivinhar
             </button>
@@ -679,7 +789,7 @@ function App() {
           </div>
         </section>
 
-        {modo !== "diario" && (!MODOS[modo].vidas || finalizado) && (
+        {modo !== "diario" && modo !== "relogio" && (!MODOS[modo].vidas || finalizado) && (
           <button
             type="button"
             className="secondary-button full-width"

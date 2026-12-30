@@ -133,6 +133,20 @@ app.get("/api/games/daily", async (req, res) => {
   }
 });
 
+app.get("/api/games/jogo/:id", async (req, res) => {
+  try {
+    const jogo = await prisma.game.findFirst({
+      where: { id: Number(req.params.id) || 0, isActive: true },
+      include: { hints: { orderBy: { position: "asc" } } }
+    });
+    if (!jogo) return res.status(404).json({ error: "Jogo não encontrado." });
+    res.json({ modo: "desafio", jogo: formatarJogo(jogo) });
+  } catch (error) {
+    console.error("Erro ao buscar desafio:", error);
+    res.status(500).json({ error: "Erro interno ao buscar o desafio." });
+  }
+});
+
 app.get("/api/games/free", async (req, res) => {
   try {
     const todos = await prisma.game.findMany({
@@ -153,6 +167,19 @@ app.get("/api/games/free", async (req, res) => {
     const usados = new Set(String(excluir).split(",").map(Number));
     let doNivel = todos.filter((j) => j.difficulty === nivel);
     if (doNivel.length === 0) doNivel = todos;
+    const { franquia, console: aparelho, decada } = req.query;
+    let semTema = false;
+    if (franquia || aparelho || decada) {
+      const doTema = todos.filter((j) =>
+        franquia
+          ? j.title.toLowerCase().includes(String(franquia).toLowerCase())
+          : aparelho
+            ? String(j.platforms).split(", ").includes(String(aparelho))
+            : Math.floor(j.releaseYear / 10) * 10 === Number(decada)
+      );
+      semTema = doTema.length === 0;
+      if (!semTema) doNivel = doTema;
+    }
     let jogos = doNivel.filter((j) => !usados.has(j.id));
     if (jogos.length === 0) jogos = doNivel;
 
@@ -167,6 +194,7 @@ app.get("/api/games/free", async (req, res) => {
 
     res.json({
       modo: "livre",
+      semTema,
       jogo: formatarJogo(jogoAleatorio)
     });
   } catch (error) {
