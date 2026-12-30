@@ -11,7 +11,21 @@ const normalizar = (texto) =>
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
 
+const MODOS = {
+  diario: { botao: "📅 Diário", nome: "Desafio diário" },
+  facil: { botao: "🙂 Fácil", nome: "Fácil" },
+  subita: { botao: "⚡ Morte súbita", nome: "Endless: morte súbita", vidas: 1 },
+  vidas: { botao: "❤️ 5 vidas", nome: "Endless: 5 vidas", vidas: 5 },
+  dificil: { botao: "💀 Difícil", nome: "Difícil" }
+};
+const NOVA_CORRIDA = { acertos: 0, perdidos: 0, usados: [] };
+
+function lerRecorde(modo) {
+  return Number(localStorage.getItem(`gamedle-recorde-${modo}`)) || 0;
+}
+
 function App() {
+  const [corrida, setCorrida] = useState(NOVA_CORRIDA);
   const [titulos, setTitulos] = useState([]);
   const [destaque, setDestaque] = useState(-1);
   const [listaAberta, setListaAberta] = useState(false);
@@ -135,7 +149,38 @@ function App() {
     setMensagem(resultado.mensagem);
   }, [dataDesafio]);
 
+  function urlDoModo(qual, usados = []) {
+    const nivel = qual === "facil" || qual === "dificil" ? qual : "todos";
+    return `${API_URL}/api/games/free?nivel=${nivel}&excluir=${usados.join(",")}`;
+  }
+
+  function trocarModo(novo) {
+    if (novo === modo) return;
+    setModo(novo);
+    setCorrida(NOVA_CORRIDA);
+    carregarJogo(
+      novo === "diario" ? `${API_URL}/api/games/daily` : urlDoModo(novo)
+    );
+  }
+
+  function proximoJogo(recomecar) {
+    const usados = recomecar ? [] : [...corrida.usados, jogo.id];
+    setCorrida(recomecar ? NOVA_CORRIDA : { ...corrida, usados });
+    carregarJogo(urlDoModo(modo, usados));
+  }
+
   function registrarResultado(vitoria) {
+    if (MODOS[modo].vidas) {
+      const acertos = corrida.acertos + (vitoria ? 1 : 0);
+      setCorrida({
+        ...corrida,
+        acertos,
+        perdidos: corrida.perdidos + (vitoria ? 0 : 1)
+      });
+      if (acertos > lerRecorde(modo)) {
+        localStorage.setItem(`gamedle-recorde-${modo}`, String(acertos));
+      }
+    }
     setEstatisticas((atual) => {
       const novaSequencia = vitoria ? atual.sequencia + 1 : 0;
 
@@ -303,7 +348,7 @@ function App() {
 
     const resultado = [
       "🎮 Gamedle",
-      modo === "diario" ? "Desafio diário" : "Modo livre",
+      MODOS[modo].nome,
       `${acertou ? "✅" : "❌"} ${tentativas.length}/6`,
       `🏆 Pontuação: ${pontuacao}`
     ].join("\n");
@@ -440,33 +485,25 @@ function App() {
         </section>
 
         <section className="mode-switcher">
-          <button
-            type="button"
-            className={modo === "diario" ? "mode-button active" : "mode-button"}
-            onClick={() => {
-              if (modo === "diario" && finalizado) {
-                return;
-              }
-
-              setModo("diario");
-              carregarJogo(`${API_URL}/api/games/daily`);
-            }}
-            disabled={modo === "diario" && finalizado}
-          >
-            📅 Modo diário
-          </button>
-
-          <button
-            type="button"
-            className={modo === "livre" ? "mode-button active" : "mode-button"}
-            onClick={() => {
-              setModo("livre");
-              carregarJogo(`${API_URL}/api/games/free`);
-            }}
-          >
-            ♾️ Modo livre
-          </button>
+          {Object.entries(MODOS).map(([chave, info]) => (
+            <button
+              key={chave}
+              type="button"
+              className={modo === chave ? "mode-button active" : "mode-button"}
+              onClick={() => trocarModo(chave)}
+            >
+              {info.botao}
+            </button>
+          ))}
         </section>
+
+        {MODOS[modo].vidas && (
+          <p className="run-score">
+            Acertos: <strong>{corrida.acertos}</strong> · Vidas:{" "}
+            <strong>{Math.max(0, MODOS[modo].vidas - corrida.perdidos)}</strong>
+            {" "}· Recorde: <strong>{lerRecorde(modo)}</strong>
+          </p>
+        )}
 
         {finalizado && (
           <section className="result-panel">
@@ -524,7 +561,7 @@ function App() {
           <div className="status-card">
             <span>Modo atual</span>
             <strong>
-              {modo === "diario" ? "Desafio diário" : "Modo livre"}
+              {MODOS[modo].nome}
             </strong>
           </div>
 
@@ -642,15 +679,15 @@ function App() {
           </div>
         </section>
 
-        {modo === "livre" && (
+        {modo !== "diario" && (!MODOS[modo].vidas || finalizado) && (
           <button
             type="button"
             className="secondary-button full-width"
-            onClick={() =>
-              carregarJogo(`${API_URL}/api/games/free`)
-            }
+            onClick={() => proximoJogo(corrida.perdidos >= MODOS[modo].vidas)}
           >
-            Nova rodada
+            {corrida.perdidos >= MODOS[modo].vidas
+              ? `Fim de jogo: ${corrida.acertos} acertos. Recomeçar`
+              : "Próximo jogo"}
           </button>
         )}
       </main>

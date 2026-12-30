@@ -135,7 +135,7 @@ app.get("/api/games/daily", async (req, res) => {
 
 app.get("/api/games/free", async (req, res) => {
   try {
-    const jogos = await prisma.game.findMany({
+    const todos = await prisma.game.findMany({
       where: {
         isActive: true
       },
@@ -147,6 +147,14 @@ app.get("/api/games/free", async (req, res) => {
         }
       }
     });
+
+    // nivel: facil (famosos), dificil (obscuros) ou todos
+    const { nivel, excluir = "" } = req.query;
+    const usados = new Set(String(excluir).split(",").map(Number));
+    let doNivel = todos.filter((j) => j.difficulty === nivel);
+    if (doNivel.length === 0) doNivel = todos;
+    let jogos = doNivel.filter((j) => !usados.has(j.id));
+    if (jogos.length === 0) jogos = doNivel;
 
     if (jogos.length === 0) {
       return res.status(404).json({

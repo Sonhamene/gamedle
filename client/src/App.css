@@ -676,3 +676,7 @@ h3 {
 .suggestions li.active, .suggestions li:hover { background: #34344a; }
 .light-theme .suggestions { background: #fff; color: #171720; border-color: #c9c9d6; }
 .light-theme .suggestions li.active, .light-theme .suggestions li:hover { background: #ececf4; }
+
+.mode-switcher { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.mode-switcher .mode-button { flex: 1 1 30%; }
+.run-score { text-align: center; }
