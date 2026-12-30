@@ -565,6 +565,11 @@ function App() {
             revelada={finalizado}
             oculta={modo === "relogio" && !fim}
           />
+          {parado && (
+            <button type="button" className="primary-button start-button" onClick={comecarRelogio} disabled={carregando}>
+              {esgotado ? `Tempo esgotado: ${corrida.acertos} acertos. Jogar de novo` : "▶ Começar (2 minutos)"}
+            </button>
+          )}
         </section>
 
         {modo === "desafio" && (
@@ -606,11 +611,6 @@ function App() {
               Tempo: <strong>{tempo}s</strong> · Acertos: <strong>{corrida.acertos}</strong>
               {" "}· Recorde: <strong>{lerRecorde(modo)}</strong>
             </p>
-            {parado && (
-              <button type="button" className="secondary-button full-width" onClick={comecarRelogio}>
-                {esgotado ? `Tempo esgotado: ${corrida.acertos} acertos. Jogar de novo` : "Começar (2 minutos)"}
-              </button>
-            )}
           </div>
         )}
 
